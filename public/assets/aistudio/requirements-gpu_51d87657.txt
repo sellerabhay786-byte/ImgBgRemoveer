@@ -1,0 +1,8 @@
+# NVIDIA CUDA machine only. Install a CUDA-compatible PyTorch/ONNX Runtime per your driver first.
+Flask>=3.0,<4
+requests>=2.31,<3
+Pillow>=10,<12
+rembg[gpu]>=2.0.60
+python-dotenv>=1.0,<2
+flask-cors>=5,<6
+gunicorn>=23,<24

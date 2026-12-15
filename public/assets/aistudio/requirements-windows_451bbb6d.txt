@@ -1,0 +1,10 @@
+# Stable Windows x64 / Python 3.12 set with prebuilt wheels to avoid Meson source builds.
+Flask>=3.0,<4
+requests>=2.31,<3
+Pillow==11.3.0
+numpy==2.2.6
+scipy==1.15.3
+scikit-image==0.25.2
+rembg[cpu]==2.0.69
+python-dotenv>=1.0,<2
+flask-cors>=5,<6

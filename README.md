@@ -17,7 +17,8 @@ It removes busy backgrounds from product images (via public URL, file upload, cl
 7. [Client Integration Examples (cURL, Node.js, Next.js, Python)](#7-client-integration-examples)
 8. [Security, SSRF Protection & Limits](#8-security-ssrf-protection--limits)
 9. [Running Locally & Building for Production](#9-running-locally--building-for-production)
-10. [Troubleshooting](#10-troubleshooting)
+10. [Deploying to Production (Render, Railway, Cloud Run & Vercel)](#10-deploying-to-production-render-railway-cloud-run--vercel)
+11. [Troubleshooting](#11-troubleshooting)
 
 ---
 
@@ -387,7 +388,7 @@ print("Processed URL:", data["url"])
 
 ### Prerequisites
 
-- **Node.js 20.9+** (Node 22 recommended)
+- **Node.js 22.18+** recommended (needed for `node server.ts` native TypeScript execution; on Node 20, run `npx tsx server.ts`)
 - **npm**
 
 ### Commands
@@ -413,7 +414,47 @@ npm start
 
 ---
 
-## 10. Troubleshooting
+## 10. Deploying to Production (Render, Railway, Cloud Run & Vercel)
+
+### Fixing the `npm install` (`esbuild` `ERESOLVE`) Error
+
+If you previously saw `npm error code ERESOLVE` with `Found: esbuild@0.25.12` during deployment, that conflict came from an explicit `"esbuild": "^0.25.0"` devDependency clashing with `vite@8`'s `peerOptional esbuild@"^0.27.0 || ^0.28.0"`. That pin has been removed from `package.json`, so `npm install` resolves cleanly.
+
+> **Tip for Git deployments:** If your repo still contains `bun.lock`, delete `bun.lock` before pushing (or set your host's install command explicitly to `npm install`) so the platform uses `npm` consistently without lockfile warnings.
+
+---
+
+### Recommended Platforms: Render, Railway, Fly.io, or Google Cloud Run
+
+Because WhiteStudio runs a persistent **Express server** (`server.ts`) paired with native **`sharp`** bindings and **~132 MB of local ONNX neural models** (`@imgly/background-removal-node`), persistent Node.js container hosts work best out of the box:
+
+1. **Create a new Web Service** connected to your repository on **Render**, **Railway**, **Fly.io**, or **Google Cloud Run**.
+2. **Runtime**: Select **Node.js 22.18+** (so `npm start` -> `node server.ts` runs TypeScript natively; if your host uses Node 20, set the Start Command to `npx tsx server.ts`).
+3. **Build Command**:
+   ```bash
+   rm -f bun.lock && npm install && npm run build
+   ```
+4. **Start Command**:
+   ```bash
+   npm start
+   ```
+5. **Port**: The server automatically binds to `process.env.PORT || 3000` on `0.0.0.0`.
+6. **Environment Variables**: Add `API_KEY` (if using `/api/v1/remove-bg`) and optionally `IMGBB_API_KEY`, `REMBG_MODEL=medium`, `MAX_PROCESS_EDGE=1600`, and `CORS_ORIGINS=*`.
+
+---
+
+### What About Vercel?
+
+Vercel is designed for static sites and lightweight serverless functions with a **250 MB unzipped function bundle limit**, execution time caps, and stateless memory per invocation:
+
+- **Why a direct all-in-one Vercel deploy has limits**: `@imgly/background-removal-node` (~132 MB of ONNX models) + `onnxruntime-node` + `sharp` native binaries exceed or approach Vercel's serverless bundle size limit, and `/api/output/:id` relies on an in-memory cache that does not persist across serverless cold starts.
+- **Recommended ways to use Vercel**:
+  - **Option A (Simplest)**: Deploy the entire WhiteStudio app on **Render**, **Railway**, or **Google Cloud Run** using the steps above.
+  - **Option B (Split Architecture)**: Deploy WhiteStudio's backend on **Render / Railway / Cloud Run** (with `IMGBB_API_KEY` set for permanent URLs) and deploy your frontend or Next.js app on **Vercel**, calling WhiteStudio's `/api/v1/remove-bg` from a Vercel API route using `WHITESTUDIO_API_URL` and `WHITESTUDIO_API_KEY`.
+
+---
+
+## 11. Troubleshooting
 
 - **`503 API is not configured. Set API_KEY on the server.`**
   - You called `POST /api/v1/remove-bg` without setting `API_KEY` in `.env` or your server secrets. Generate a random key (see [Section 5](#5-how-to-generate--use-your-api_key-and-imgbb_api_key)), set `API_KEY`, and restart the server.
